@@ -1,0 +1,126 @@
+🚀 Deployment Guide: Automating Streamlit Dashboard to Azure App Service via GitHub Actions
+📁 Step 1: Prepare Your Project Structure
+Ensure your project folder contains:
+streamlit-dashboard/
+├── disk_monitor_dashboard.py
+├── requirements.txt
+├── startup.sh
+├── .github/
+│   └── workflows/
+│       └── deploy.yml
+requirements.txt
+startup.sh
+Make it executable:
+________________________________________
+🔐 Step 2: Set Up GitHub Secrets
+Go to your GitHub repository → Settings → Secrets and variables → Actions → New repository secret.
+Add the following secrets:
+Name	Description
+AZURE_WEBAPP_NAME	Your Azure App Service name
+AZURE_RG	Azure Resource Group name
+AZURE_CREDENTIALS	Azure service principal credentials (JSON from az ad sp create-for-rbac --sdk-auth)
+
+📄 Step 3: Create GitHub Actions Workflow
+Create .github/workflows/deploy.yml:
+name: Deploy Streamlit Dashboard to Azure
+on:
+  push:
+    branches:
+      - main
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+    - name: Zip project files
+      run: |
+        zip -r streamlit-app.zip . -x \"*.git*\" \"*.github*\"
+    - name: Deploy to Azure Web App
+      uses: azure/webapps-deploy@v2
+      with:
+        app-name: ${{ secrets.AZURE_WEBAPP_NAME }}
+        slot-name: production
+        publish-profile: ${{ secrets.AZURE_CREDENTIALS }}
+        package: streamlit-app.zip
+🛠️ Step 4: Configure Azure App Service
+1.	Create App Service (if not already done):
+2.	az webapp create --resource-group  --plan  --name  --runtime "PYTHON|3.10" --deployment-local-git
+3.	Set Startup Command:
+4.	az webapp config set --resource-group  --name  --startup-file startup.sh
+5.	🌐 Step 5: Push to GitHub
+6.	Commit and push your code to the main branch:
+7.	git add .
+8.	git commit -m "Automated deployment setup"
+9.	git push origin main
+GitHub Actions will automatically deploy your app to Azure App Service.
+________________________________________
+✅ Benefits of This Setup
+•	Continuous Deployment: Every push to main triggers deployment.
+•	Secure Credentials: Managed via GitHub Secrets.
+•	Streamlined Monitoring: Your dashboard is always live and updated.
+•	Audit & Compliance: Deployment history is tracked in GitHub Actions logs.
+🔐 How Environment Variables Are Managed
+1. In GitHub Actions (CI/CD Pipeline)
+Environment variables are managed using GitHub Secrets and workflow-level variables.
+✅ GitHub Secrets
+Sensitive values like credentials, tokens, and keys should be stored in GitHub Secrets:
+•	Go to your repository → Settings → Secrets and variables → Actions
+•	Add secrets like:
+•	AZURE_WEBAPP_NAME
+•	AZURE_RG
+•	AZURE_CREDENTIALS
+These are accessed in your workflow like this:
+with:
+  app-name: ${{ secrets.AZURE_WEBAPP_NAME }}
+  publish-profile: ${{ secrets.AZURE_CREDENTIALS }}
+
+✅ Workflow-Level Variables
+You can define non-sensitive environment variables directly in the workflow:
+env:
+  STREAMLIT_PORT: 8501
+  DISK_THRESHOLD: 85
+
+________________________________________
+2. In Azure App Service
+Azure App Service allows you to define Application Settings (environment variables) via:
+✅ Azure Portal
+•	Go to your App Service → Configuration → Application Settings
+•	Add key-value pairs like:
+•	DISK_THRESHOLD=85
+•	LOG_FILE_PATH=/home/site/wwwroot/disk_monitor_aiops.log
+✅ Azure CLI
+These variables are accessible in your Python or Bash code using:
+az webapp config appsettings set \
+  --name  \
+  --resource-group  \
+  --settings DISK_THRESHOLD=85 LOG_FILE_PATH=/home/site/wwwroot/disk_monitor_aiops.log
+These variables are accessible in your Python or Bash code using:
+import os
+threshold = os.getenv("DISK_THRESHOLD", "85")
+________________________________________
+3. In Streamlit App
+You can read environment variables using Python’s os module:
+import os
+threshold = int(os.getenv("DISK_THRESHOLD", "85"))
+log_path = os.getenv("LOG_FILE_PATH", "disk_monitor_aiops.log")
+
+This allows you to:
+•	Dynamically configure thresholds
+•	Point to different log files per environment
+•	Avoid hardcoding sensitive or changeable values
+________________________________________
+🧠 Why This Matters
+•	Security: Keeps secrets out of source code.
+•	Flexibility: Easily change config without redeploying code.
+•	Portability: Supports different environments (dev, test, prod).
+•	Compliance: Helps meet audit and governance standards.
+
